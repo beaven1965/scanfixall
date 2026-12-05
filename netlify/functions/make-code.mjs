@@ -39,9 +39,9 @@ export default async (req) => {
     return json({ codes: list.slice(-50).reverse() });
   }
 
-  const days = Math.max(1, Math.min(366, parseInt(body.days, 10) || 30));
+  const days = Math.max(1, Math.min(366, parseInt(body.days, 10) || (body.plan === 'class' ? 30 : 60)));
   const note = String(body.note || '').trim().slice(0, 80);
-  const plan = ['free', 'family', 'class'].includes(body.plan) ? body.plan : 'family';
+  const plan = ['free', 'family', 'reload', 'class'].includes(body.plan) ? body.plan : 'family';   // family = ₱149 load, reload = ₱100
   const randomPart = crypto.randomBytes(5).toString('hex').toUpperCase();
   const expiresAtMs = Date.now() + days * 24 * 60 * 60 * 1000;
   const expiryHex = Math.floor(expiresAtMs / 1000).toString(16).toUpperCase().padStart(8, '0');
@@ -53,7 +53,7 @@ export default async (req) => {
   const expiresAt = new Date(expiresAtMs).toISOString();
 
   const list = (await log.get('list', { type: 'json' })) || [];
-  list.push({ code, note: (plan === 'free' ? 'Free · ' : plan === 'class' ? 'Class · ' : 'Family · ') + note, days, plan, expiresAt, madeAt: new Date().toISOString() });
+  list.push({ code, note: (plan === 'free' ? 'Free · ' : plan === 'class' ? 'Class · ' : plan === 'reload' ? 'Reload ₱100 · ' : 'Load ₱149 · ') + note, days, plan, expiresAt, madeAt: new Date().toISOString() });
   await log.setJSON('list', list.slice(-200));
   return json({ code, expiresAt, plan });
 };

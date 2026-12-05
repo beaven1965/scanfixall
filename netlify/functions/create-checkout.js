@@ -10,8 +10,9 @@
 // verify-payment.js and verify-payment-by-id.js tell the plans apart by amount,
 // so if you change CLASS here, change CLASS_MIN_CENTAVOS there too.
 const PLANS = {
-  family: { pesos: 250,  name: 'ScanFixAll Family Premium (30 days)', description: 'ScanFixAll Family Premium — you + up to 5 family members, 30 days, one-time payment (no auto-renew)' },
-  class:  { pesos: 1500, name: 'ScanFixAll Class Plan (30 days)',     description: 'ScanFixAll Class Plan — teacher + up to 50 students, 30 days, one-time payment (no auto-renew)' }
+  family: { pesos: 149,  name: 'ScanFixAll load (60 days)',       description: 'ScanFixAll load — you + up to 5 family members, 60 AI pages, 60 days or until used up, one-time payment (no auto-renew)' },
+  reload: { pesos: 100,  name: 'ScanFixAll reload (60 days)',     description: 'ScanFixAll reload — 40 AI pages, 60 days or until used up, one-time payment (no auto-renew)' },
+  class:  { pesos: 1500, name: 'ScanFixAll Class Plan (30 days)', description: 'ScanFixAll Class Plan — teacher + up to 50 students, 30 days, one-time payment (no auto-renew)' }
 };
 
 exports.handler = async (event) => {
@@ -30,7 +31,7 @@ exports.handler = async (event) => {
     const origin = event.headers.origin || ('https://' + event.headers.host);
 
     let chosen = 'family';
-    try { if (JSON.parse(event.body || '{}').plan === 'class') chosen = 'class'; } catch (e) {}
+    try { const p = JSON.parse(event.body || '{}').plan; if (p === 'class' || p === 'reload') chosen = p; } catch (e) {}
     const plan = PLANS[chosen];
 
     const res = await fetch('https://api.paymongo.com/v2/checkout_sessions', {
@@ -50,11 +51,12 @@ exports.handler = async (event) => {
                 quantity: 1
               }
             ],
-            payment_method_types: ['card', 'gcash', 'qrph'],
+            payment_method_types: process.env.PAYMONGO_CARD === 'on' ? ['card', 'gcash', 'qrph'] : ['gcash', 'qrph'],   // cards: add PAYMONGO_CARD = on in Netlify when PayMongo approves them
             success_url: origin + '/?paid=success',
             cancel_url: origin + '/?paid=cancelled',
             description: plan.description,
-            send_email_receipt: true
+            send_email_receipt: true,
+            metadata: { app: 'scanfixall', plan: chosen }
           }
         }
       })

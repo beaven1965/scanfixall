@@ -1905,6 +1905,7 @@
 </style>
 </head>
 <body>
+<script src="/clerk-gate.js"></script>
 <div class="shell">
   <header>
     <div class="brand"><img class="brand-icon" src="/icon-192.png" alt=""><div class="brand-text">ScanFixAll<div class="brand-tagline">Scan · Clean · Shrink · Sign</div></div></div>
@@ -2424,21 +2425,31 @@
 
       <div class="founding-banner">🎉 Founding Supporter Offer — be among the first to help build this tool.</div>
 
+      <p style="font-weight:700; margin:6px 0 2px;">Every ₱149 load gives you, for 60 days:</p>
       <ul class="feature-list">
-        <li><span class="check">✓</span> Unlimited scans, photo shrinks and signing — every day</li>
-        <li><span class="check">✓</span> No watermark on your scanned documents</li>
-        <li><span class="check">✓</span> Combine unlimited pages into one PDF</li>
-        <li><span class="check">✓</span> 📝 Retype, 🌐 Translate &amp; 🔊 Listen — 60 AI pages for each 30 days you pay</li>
-        <li><span class="check">✓</span> Share codes with family or students — each code works on one phone</li>
+        <li><span class="check">✓</span> <b>Unlimited scans, photo shrinks and e-signing.</b> Clean, printer-ready papers from any phone photo, every day.</li>
+        <li><span class="check">✓</span> <b>No watermark.</b> Documents that look professional for school, office, bank or government.</li>
+        <li><span class="check">✓</span> <b>Many pages in one PDF.</b> Send a full report or requirements in a single file.</li>
+        <li><span class="check">✓</span> <b>60 AI pages:</b> 📝 Retype handwriting or blurry photos into clean text you can edit, 🌐 translate a page, or 🔊 have it read aloud.</li>
+        <li><span class="check">✓</span> <b>Covers your family.</b> Share codes with up to 5 family members.</li>
+        <li><span class="check">✓</span> <b>No subscription, no auto-charge.</b> Reload from ₱100 only when you need more.</li>
       </ul>
 
       <div class="plan-choices" role="radiogroup" aria-label="Choose a plan">
         <label class="plan-card" for="planFamily">
           <input type="radio" name="plan" id="planFamily" value="family" checked>
           <span class="plan-body">
-            <span class="plan-name">👨‍👩‍👧 Family</span>
-            <span class="plan-price">₱250 <small>/ 30 days</small></span>
-            <span class="plan-desc">You + up to <b>5</b> family members. Everyone shares <b>60 AI pages</b>.</span>
+            <span class="plan-name">👨‍👩‍👧 Load</span>
+            <span class="plan-price">₱149 <small>/ 60 days</small></span>
+            <span class="plan-desc">You + up to <b>5</b> family members. Everyone shares <b>60 AI pages</b>. Ends when used up or after 60 days, whichever comes first.</span>
+          </span>
+        </label>
+        <label class="plan-card" for="planReload">
+          <input type="radio" name="plan" id="planReload" value="reload">
+          <span class="plan-body">
+            <span class="plan-name">🔄 Reload (minimum)</span>
+            <span class="plan-price">₱100 <small>/ 60 days</small></span>
+            <span class="plan-desc"><b>40 AI pages</b>, plus unlimited scans, shrinks and signing.</span>
           </span>
         </label>
         <label class="plan-card" for="planClass">
@@ -2452,7 +2463,7 @@
       </div>
 
       <div class="price-tag">
-        <div class="note">No auto-charge, no card stored. Pay once and get a code good for 30 days. Unused AI pages don't carry over — each new payment starts fresh.</div>
+        <div class="note">No auto-charge, no card stored. Pay once and get a code good for 60 days (Class Plan: 30 days). Unused AI pages don't carry over — each new payment starts fresh.</div>
       </div>
 
       <label class="terms-agree" for="termsAgree">
@@ -2460,11 +2471,11 @@
         <span>I have read and agree to the <a href="/terms.html" target="_blank" rel="noopener">Terms of Use</a>.</span>
       </label>
       <ul class="pay-promises">
-        <li><b>Prepaid, like load.</b> Pay once for 30 days.</li>
+        <li><b>Prepaid, like load.</b> Pay once for 60 days. Reload from ₱100.</li>
         <li><b>No auto-charge.</b> We never take money again by ourselves.</li>
         <li><b>Your code appears right away</b> in Settings.</li>
       </ul>
-      <button class="subscribe-btn" id="subscribeBtn" disabled>🔒 Pay once via QR Ph<small>30 days · No auto-charges</small></button>
+      <button class="subscribe-btn" id="subscribeBtn" disabled>🔒 Pay once via GCash or QR Ph<small>No auto-charges</small></button>
       <div class="pay-methods"><span>QR Ph</span><span>Scan with GCash, Maya or your bank app</span></div>
       <div class="error-box" id="paywallError" style="display:none;"></div>
 
@@ -5462,7 +5473,8 @@
     subscribeBtn.disabled = true;
     subscribeBtn.textContent = 'Redirecting to payment…';
     try {
-      const chosenPlan = (document.querySelector('input[name="plan"]:checked') || {}).value === 'class' ? 'class' : 'family';
+      const pickedPlan = (document.querySelector('input[name="plan"]:checked') || {}).value;
+      const chosenPlan = pickedPlan === 'class' || pickedPlan === 'reload' ? pickedPlan : 'family';
       const res = await fetch('/.netlify/functions/create-checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -5482,7 +5494,7 @@
       paywallError.textContent = err.message;
       paywallError.style.display = 'block';
       subscribeBtn.disabled = !termsAgree.checked;
-      subscribeBtn.innerHTML = '🔒 Pay once via QR Ph<small>30 days · No auto-charges</small>';
+      subscribeBtn.innerHTML = '🔒 Pay once via GCash or QR Ph<small>No auto-charges</small>';
     }
   });
 
@@ -5515,7 +5527,7 @@
             if(ok && data.code){
               claimThisDevice(data.code);
               unlockPremium(data.code, data.expiresAt);
-              const expiryLine = data.expiresAt ? ('<div style="font-size:12px; color:var(--text-muted); margin-top:8px;">Active for 30 days, until ' + formatExpiryDate(data.expiresAt) + '</div>') : '';
+              const expiryLine = data.expiresAt ? ('<div style="font-size:12px; color:var(--text-muted); margin-top:8px;">Active until ' + formatExpiryDate(data.expiresAt) + '</div>') : '';
               showBanner(
                 '<div>🎉 Thank you for your support! Premium is unlocked on this device.' +
                 '<div class="code-box"><div class="code-label">Your access code (save this — it also unlocks Premium for anyone you share it with)</div>' +
