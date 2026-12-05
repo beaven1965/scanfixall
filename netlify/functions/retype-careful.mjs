@@ -17,7 +17,7 @@ import crypto from 'node:crypto';
 import { getStore } from '@netlify/blobs';
 
 const MODEL = 'claude-sonnet-5';
-const PAGE_LIMIT = { family: 60, class: 100 };    // AI pages per 30-day PAID code (Family ₱250 / Class ₱1,500)
+const PAGE_LIMIT = { family: 60, reload: 40, class: 100 };    // AI pages per PAID code (₱149 load / ₱100 reload / Class ₱1,500)
 const FREE_PAGE_LIMIT = 3;                          // free (trial) codes: 3 AI pages in total
 
 // 🎁 Free load: a phone/laptop with no code gets FREE_PAGE_LIMIT AI pages, one time, counted as 'free:<device>'.
@@ -47,13 +47,15 @@ const BUSY = 'ScanFixAll is very busy today, so the free AI pages are paused unt
 async function pageLimitFor(checked){
   const owner = checked.owner;
   const extra = String(process.env.PAID_CODES || '').toUpperCase().split(',').map(t => t.trim()).filter(Boolean);
-  const paid = extra.includes(owner) || !!(await getStore('paid-codes').get(owner));
-  return { paid, limit: paid ? (PAGE_LIMIT[checked.plan] || 60) : FREE_PAGE_LIMIT };
+  const raw = await getStore('paid-codes').get(owner);
+  let bought = null; try { bought = JSON.parse(raw).plan; } catch (e) {}
+  const paid = extra.includes(owner) || !!raw;
+  return { paid, limit: paid ? (PAGE_LIMIT[bought === 'reload' ? 'reload' : checked.plan] || 60) : FREE_PAGE_LIMIT };
 }
 function limitReachedMsg(limit, paid){
   return paid
-    ? "You've used all " + limit + ' AI pages (Retype, Translate, Listen) for this 30-day period. You get ' + limit + ' new pages when you renew. Scanning, Clean paper, Shrink, Sign, Share and Print stay free.'
-    : "You've used your " + limit + ' free AI pages (Retype, Translate, Listen). Get Premium (₱250 a month) for 60 AI pages every month. Scanning, Clean paper, Shrink, Sign, Share and Print stay free.';
+    ? "You've used all " + limit + ' AI pages (Retype, Translate, Listen) on this load. Reload from ₱100 for more pages. Scanning, Clean paper, Shrink, Sign, Share and Print stay free.'
+    : "You've used your " + limit + ' free AI pages (Retype, Translate, Listen). Get a ₱149 load for 60 AI pages (60 days), or a ₱100 reload for 40. Scanning, Clean paper, Shrink, Sign, Share and Print stay free.';
 }
 const TOO_LONG_MSG = 'This page has too much writing to read in one go. Drag the gold corner dots to include only the part you need (for example, just the handwritten part), then tap Retype again. You were not charged for this page.';
 const OLD_FORMAT_CUTOFF_MS = new Date('2026-09-30T00:00:00+08:00').getTime();

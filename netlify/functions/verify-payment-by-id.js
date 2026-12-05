@@ -16,7 +16,7 @@
 const crypto = require('crypto');
 const { getStore, connectLambda } = require('@netlify/blobs');
 
-const CODE_VALID_DAYS = 30;
+const CODE_VALID_DAYS = 60;
 
 // Class Plan payments are ₱1,500; anything at or above this amount gets a
 // Class code (SC-), anything below gets a Family code (SE-).
@@ -29,17 +29,21 @@ const CLASS_MIN_CENTAVOS = 150000;
 // be turned into a Class code by changing its first letters.
 function issueAccessCode(secret, plan) {
   const randomPart = crypto.randomBytes(5).toString('hex').toUpperCase(); // 10 hex characters
-  const expiresAtMs = Date.now() + CODE_VALID_DAYS * 24 * 60 * 60 * 1000;
-  const expiryHex = Math.floor(expiresAtMs / 1000).toString(16).toUpperCase().padStart(8, '0');
   const isClass = plan === 'class';
+  const days = isClass ? 30 : CODE_VALID_DAYS;   // ₱149 load and ₱100 reload: 60 days · Class Plan: 30 days
+  const expiresAtMs = Date.now() + days * 24 * 60 * 60 * 1000;
+  const expiryHex = Math.floor(expiresAtMs / 1000).toString(16).toUpperCase().padStart(8, '0');
   const signature = crypto
     .createHmac('sha256', secret)
     .update((isClass ? 'CLASS' : '') + randomPart + expiryHex)
     .digest('hex')
     .slice(0, 6)
     .toUpperCase();
-  return { code: `${isClass ? 'SC' : 'SE'}-${randomPart}-${expiryHex}-${signature}`, expiresAt: new Date(expiresAtMs).toISOString(), plan: isClass ? 'class' : 'family' };
+  // a ₱100 reload is a normal SE- code; the 'paid-codes' store marks it as plan 'reload' (40 AI pages)
+  return { code: `${isClass ? 'SC' : 'SE'}-${randomPart}-${expiryHex}-${signature}`, expiresAt: new Date(expiresAtMs).toISOString(), plan: isClass ? 'class' : plan === 'reload' ? 'reload' : 'family' };
 }
+// what was paid (centavos) -> plan. Below ₱100 is not a plan payment.
+const planFromCentavos = (c) => (c >= CLASS_MIN_CENTAVOS ? 'class' : c >= 14900 ? 'family' : c >= 10000 ? 'reload' : null);
 
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') {
@@ -97,9 +101,10 @@ exports.handler = async (event) => {
     }
 
     const paidCentavos = Number(attrs && attrs.amount) || 0;
-    const { code, expiresAt, plan } = issueAccessCode(accessSecret, paidCentavos >= CLASS_MIN_CENTAVOS ? 'class' : 'family');
+    if (!planFromCentavos(paidCentavos)) return { statusCode: 400, body: JSON.stringify({ error: 'This payment is not a ScanFixAll plan (₱100, ₱149 or ₱1,500).' }) };
+    const { code, expiresAt, plan } = issueAccessCode(accessSecret, planFromCentavos(paidCentavos));
     await store.setJSON(cleanedId, { code, expiresAt, plan, recoveredAt: new Date().toISOString() });
-    await getStore('paid-codes').set(code, JSON.stringify({ plan, paidAt: new Date().toISOString() }));   // counts as a paid code (60 AI pages Family / 100 Class)
+    await getStore('paid-codes').set(code, JSON.stringify({ plan, paidAt: new Date().toISOString() }));   // counts as a paid code (60 AI pages ₱149 load / 40 ₱100 reload / 100 Class)
 
     return {
       statusCode: 200,
